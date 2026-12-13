@@ -16,15 +16,18 @@ Apache-2.0 (ScanCode, from the LICENSE file). Permissive.
 ## Vulnerabilities
 - Source (go.mod), HIGH/CRITICAL: 0
 <!-- SOURCE: "trivy fs --scanners vuln --severity HIGH,CRITICAL ." showed go.mod = 0 -->
-- Source, all severities: 2, both UNKNOWN severity, golang.org/x/net v0.63.0,
-  fixed in 0.64.0 (CVE-2026-97044: unbounded Unicode-hostname conversion;
-  CVE-2026-97047: very large number of HTTP trailers from a malicious backend).
-  These look like resource-exhaustion issues, based on the truncated titles in
-  Trivy's output. Not yet confirmed against the full advisories.
-<!-- SOURCE: "trivy fs --scanners vuln ." (no severity filter) showed Total: 2 (UNKNOWN: 2).
-     UNKNOWN = no severity score assigned yet, so it needs manual triage.
-     TO DO: open https://avd.aquasec.com/nvd/cve-2026-97044 and .../cve-2026-97047,
-     then replace the "Not yet confirmed" sentence with what they actually say. -->
+- Source, all severities: 2, both UNKNOWN severity (published 2026-12-10, not yet scored),
+  golang.org/x/net v0.63.0, fixed in 0.64.0. Both are denial-of-service (CPU exhaustion):
+  - CVE-2026-97044: converting a very long invalid Unicode hostname to ASCII does not
+    limit label size, so it can consume excessive CPU.
+    Relevance: possible if untrusted users can choose probe targets.
+    Not verified whether the exporter reaches this code path.
+  - CVE-2026-97047: a malicious backend returning very many HTTP trailers can cause
+    excessive CPU use in ReverseProxy.
+    Relevance: probably none, because the exporter is a prober, not a reverse proxy.
+<!-- SOURCE: advisory text from ~/blackbox-vulns.json (Trivy's saved JSON, "Description" field).
+     CHANGED: replaced the earlier guess based on truncated titles. Relevance notes are my
+     reading of the descriptions, not tested against the exporter's code. -->
 - Image v0.30.0, HIGH/CRITICAL: 0 (only the Go binary was listed as a scan target)
 <!-- CHANGED: was "prom/blackbox-exporter:latest". SOURCE: "trivy image --severity HIGH,CRITICAL
      prom/blackbox-exporter:v0.30.0" showed bin/blackbox_exporter (gobinary) = 0.
