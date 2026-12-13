@@ -1,0 +1,73 @@
+- name: Scan, gate and deploy blackbox exporter
+  hosts: localhost
+  gather_facts: false
+  vars:                              # defaults; override at launch with -e or AWX extra vars
+    image: prom/blackbox-exporter:latest
+    cpu_request: "50m"
+    container_command: []            # empty = use the image's default command
+  tasks:
+    - name: Run dependency scan (fails the play if vulnerable)
+      ansible.builtin.command:
+        cmd: python3 scan.py
+        chdir: "{{ playbook_dir }}"
+      changed_when: false            # a scan changes nothing
+      when: run_scan | default(true) | bool   # skip with -e run_scan=false
+
+    - name: Deploy blackbox exporter
+      kubernetes.core.k8s:
+        state: present
+        namespace: default
+        definition:
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: blackbox-exporter
+          spec:
+            replicas: 1
+            strategy:
+              type: Recreate         # old pod goes first, so failures are visible
+            selector:
+              matchLabels:
+                app: blackbox-exporter
+            template:
+              metadata:
+                labels:
+                  app: blackbox-exporter
+              spec:
+                containers:
+                  - name: exporter
+                    image: "{{ image }}"
+                    command: "{{ container_command }}"
+                    ports:
+                      - containerPort: 9115
+                    resources:
+                      requests:
+                        cpu: "{{ cpu_request }}"
+                      limits:
+                        memory: 128Mi
+
+    - name: Expose it inside the cluster with a Service
+      kubernetes.core.k8s:
+        state: present
+        namespace: default
+        definition:
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: blackbox-exporter
+          spec:
+            selector:
+              app: blackbox-exporter
+            ports:
+              - port: 9115
+                targetPort: 9115
+
+    - name: Wait until the pod is ready
+      kubernetes.core.k8s_info:
+        kind: Deployment
+        name: blackbox-exporter
+        namespace: default
+      register: dep
+      until: (dep.resources[0].status.readyReplicas | default(0)) == 1
+      retries: 10
+      delay: 6
