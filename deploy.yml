@@ -2,7 +2,7 @@
   hosts: localhost
   gather_facts: false
   vars:                              # defaults; override at launch with -e or AWX extra vars
-    image: prom/blackbox-exporter:latest
+    image: prom/blackbox-exporter:v0.30.0
     cpu_request: "50m"
     container_command: []            # empty = use the image's default command
   tasks:
