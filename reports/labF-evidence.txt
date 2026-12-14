@@ -1,0 +1,35 @@
+=== BEFORE (healthy) ===
+NAME                                 READY   STATUS    RESTARTS   AGE
+blackbox-exporter-5d6c778747-pb9n6   1/1     Running   0          9h
+NAME                           DESIRED   CURRENT   READY   AGE
+blackbox-exporter-5d6c778747   1         1         1       9h
+blackbox-exporter-8658948d97   0         0         0       10h
+=== SCENARIO 1: ImagePullBackOff ===
+NAME                                 READY   STATUS             RESTARTS   AGE
+blackbox-exporter-66dbfcf9bf-8tlzs   0/1     ImagePullBackOff   0          18m
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Burstable
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+Events:
+  Type     Reason     Age                   From               Message
+  ----     ------     ----                  ----               -------
+  Normal   Scheduled  18m                   default-scheduler  Successfully assigned default/blackbox-exporter-66dbfcf9bf-8tlzs to awx
+  Warning  Failed     15m (x5 over 18m)     kubelet            Failed to pull image "prom/blackbox-exporter:does-not-exist": rpc error: code = NotFound desc = failed to pull and unpack image "docker.io/prom/blackbox-exporter:does-not-exist": failed to resolve reference "docker.io/prom/blackbox-exporter:does-not-exist": docker.io/prom/blackbox-exporter:does-not-exist: not found
+  Warning  Failed     15m (x5 over 18m)     kubelet            Error: ErrImagePull
+  Normal   Pulling    12m (x6 over 18m)     kubelet            Pulling image "prom/blackbox-exporter:does-not-exist"
+  Normal   BackOff    3m28s (x63 over 18m)  kubelet            Back-off pulling image "prom/blackbox-exporter:does-not-exist"
+  Warning  Failed     3m28s (x63 over 18m)  kubelet            Error: ImagePullBackOff
+NAME                           DESIRED   CURRENT   READY   AGE
+blackbox-exporter-5d6c778747   0         0         0       10h
+blackbox-exporter-66dbfcf9bf   1         1         0       18m
+blackbox-exporter-8658948d97   0         0         0       10h
+=== SCENARIO 1: ImagePullBackOff ===
+NAME                                 READY   STATUS    RESTARTS   AGE
+blackbox-exporter-5d6c778747-nmk89   1/1     Running   0          103s
+NAME                           DESIRED   CURRENT   READY   AGE
+blackbox-exporter-5d6c778747   1         1         1       10h
+blackbox-exporter-66dbfcf9bf   0         0         0       21m
+blackbox-exporter-8658948d97   0         0         0       10h
