@@ -1,3 +1,4 @@
 report.csv
 sbom.json
 *.pyc
+*:Zone.Identifier

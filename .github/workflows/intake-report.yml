@@ -1,0 +1,66 @@
+# Place at .github/workflows/intake-report.yml in the repo.
+# UNTESTED starter. Runs on demand (Actions tab > intake-report > Run workflow).
+# It produces EVIDENCE only (vulnerability JSON, SBOM, summary). The approve/reject
+# decision stays a human step, recorded in reports/intake-<component>.md.
+# Pin the two actions below to commit SHAs before relying on this (git ls-remote ... as before).
+name: intake-report
+
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: "Image to review, with an exact tag, e.g. prom/blackbox-exporter:v0.30.0"
+        required: true
+        default: "prom/blackbox-exporter:v0.30.0"
+
+permissions:
+  contents: read
+
+jobs:
+  intake:
+    runs-on: ubuntu-24.04
+    env:
+      IMAGE: ${{ inputs.image }}      # passed through env, never pasted into shell code
+    steps:
+      - name: Prepare output folder and a safe file name
+        run: |
+          mkdir -p intake
+          echo "SAFE=$(echo "$IMAGE" | tr '/:@' '---')" >> "$GITHUB_ENV"
+
+      - name: Vulnerabilities, all severities (JSON)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ inputs.image }}
+          format: json
+          output: intake/vulnerabilities.json
+          exit-code: "0"
+
+      - name: SBOM (CycloneDX)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ inputs.image }}
+          format: cyclonedx
+          output: intake/sbom.cdx.json
+          skip-setup-trivy: true
+
+      - name: Write summary
+        run: |
+          {
+            echo "## Intake evidence: $IMAGE"
+            echo "- Date (UTC): $(date -u +%F)"
+            echo "- Workflow commit: $GITHUB_SHA"
+            echo "- Trivy: $(trivy --version | head -1)"
+            echo "- Image digest: $(jq -r '.Metadata.RepoDigests[]?' intake/vulnerabilities.json | head -1)"
+            echo
+            echo "| Severity | Findings |"
+            echo "|---|---|"
+            jq -r '[.Results[]?.Vulnerabilities[]?.Severity] | group_by(.) | map("| \(.[0]) | \(length) |") | .[]' intake/vulnerabilities.json
+          } >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: intake-${{ env.SAFE }}
+          path: intake/
+          retention-days: 90
