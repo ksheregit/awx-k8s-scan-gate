@@ -1,0 +1,51 @@
+# Place at .github/workflows/trivy-scan.yml in the repo.
+# UNTESTED starter. First run is report-only: exit-code "0" means findings never fail the job.
+# Before relying on it, pin every "uses:" to a full commit SHA (see my notes in chat).
+name: trivy-scan
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trivy:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Dependencies and secrets (fs scan)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: "0"          # change to "1" to make findings fail the job
+
+      - name: Kubernetes manifests (config scan)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: k8s           # includes the deliberately bad demo manifest
+          severity: HIGH,CRITICAL
+          format: table
+          exit-code: "0"
+          skip-setup-trivy: true
+
+      - name: Exporter image (image scan)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: prom/blackbox-exporter:v0.30.0
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: "0"
+          skip-setup-trivy: true
